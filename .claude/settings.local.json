@@ -67,7 +67,9 @@
       "Bash(curl -s \"http://localhost:5173/src/components/TopBar.tsx\")",
       "Bash(curl -s \"http://localhost:5173/src/pages/CoursesPage.tsx\")",
       "Bash(ls -la README*)",
-      "Bash(ls -1 *.md)"
+      "Bash(ls -1 *.md)",
+      "Bash(npm install *)",
+      "Bash(npx tsc *)"
     ]
   }
 }
