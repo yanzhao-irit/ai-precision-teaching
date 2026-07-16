@@ -8,9 +8,11 @@ import UploadPanel from '../components/UploadPanel'
 import OverviewTab from './course/OverviewTab'
 import DiagnosisTab from './course/DiagnosisTab'
 import StudentsTab from './course/StudentsTab'
+import KnowledgeGraphTab from './course/KnowledgeGraphTab'
+import AiExercisesTab from './course/AiExercisesTab'
 import { useLang } from '../i18n'
 
-type Tab = 'overview' | 'diagnosis' | 'students'
+type Tab = 'overview' | 'diagnosis' | 'students' | 'kg' | 'ai'
 
 export default function CourseDetailPage() {
   const { code = '' } = useParams()
@@ -25,9 +27,11 @@ export default function CourseDetailPage() {
   const classes = useAsync(() => api.classes(code), [code, reloadKey])
 
   const TABS: { key: Tab; label: string }[] = [
-    { key: 'overview', label: t.tabOverview },
+    { key: 'overview',  label: t.tabOverview },
     { key: 'diagnosis', label: t.tabDiagnosis },
-    { key: 'students', label: t.tabStudents },
+    { key: 'students',  label: t.tabStudents },
+    { key: 'kg',        label: t.tabKG ?? '知识图谱' },
+    { key: 'ai',        label: t.tabAI ?? 'AI 出题' },
   ]
 
   const setClassName = (c: string) => {
@@ -86,9 +90,11 @@ export default function CourseDetailPage() {
         ))}
       </div>
 
-      {tab === 'overview' && <OverviewTab courseCode={code} className={className} reloadKey={reloadKey} />}
+      {tab === 'overview'  && <OverviewTab courseCode={code} className={className} reloadKey={reloadKey} />}
       {tab === 'diagnosis' && <DiagnosisTab courseCode={code} className={className} reloadKey={reloadKey} />}
-      {tab === 'students' && <StudentsTab courseCode={code} className={className} reloadKey={reloadKey} />}
+      {tab === 'students'  && <StudentsTab courseCode={code} className={className} reloadKey={reloadKey} />}
+      {tab === 'kg'        && <KnowledgeGraphTab courseCode={code} />}
+      {tab === 'ai'        && <AiExercisesTab courseCode={code} />}
     </div>
   )
 }

@@ -58,13 +58,28 @@ async def upload_question_bank(
     course_code: str = Form(...),
     course_name: str | None = Form(None),
     file: UploadFile = File(...),
+    session: AsyncSession = Depends(get_pg_session),
 ):
-    """作业题库 .xls/.xlsx。"""
+    """作业题库 .xls/.xlsx。Après l'ETL, DeepSeek normalise les libellés KP vers le graphe."""
     path = await _save_temp(file, "qbank.xls")
     args = ["questions", str(path), "--course-code", course_code]
     if course_name:
         args += ["--course-name", course_name]
-    return {"message": await _run_etl(args)}
+    etl_msg = await _run_etl(args)
+
+    # Liaison automatique des knowledge points au graphe (DeepSeek). Non-bloquant.
+    link: dict = {}
+    try:
+        from app.api.ai_exercises import link_course_kps_to_kg
+        link = await link_course_kps_to_kg(session, course_code)
+    except Exception as e:  # noqa: BLE001
+        link = {"linked": 0, "note": f"liaison KG ignorée : {e}"}
+
+    note = link.get("note")
+    suffix = f"\n[知识图谱] 已关联 {link.get('linked', 0)} 个知识点"
+    if note:
+        suffix += f"（{note}）"
+    return {"message": etl_msg + suffix, "kg_linking": link}
 
 
 async def _auto_create_student_accounts(session: AsyncSession, course_code: str) -> int:

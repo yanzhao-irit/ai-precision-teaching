@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from etl import db, load
-from etl.parsers import parse_question_bank, parse_student_doc, parse_class_export
+from etl.parsers import parse_question_bank, parse_student_doc, parse_class_export, parse_knowledge_graph
 
 
 def _iter(path: str, suffixes: tuple[str, ...]) -> list[Path]:
@@ -74,6 +74,14 @@ def cmd_class_export(args):
         print(f"[班级导出] {Path(args.path).name} -> {res}")
 
 
+def cmd_knowledge_graph(args):
+    from etl.neo4j_load import load_knowledge_graph
+    g = parse_knowledge_graph(args.path)
+    print(f"[图谱解析] {len(g.nodes)} 知识点, {len(g.edges)} 先修关系")
+    res = load_knowledge_graph(g)
+    print(f"[Neo4j] 节点: {res['nodes']}, 关系: {res['edges']}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="AI 精准教学 ETL")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -93,6 +101,10 @@ def main():
     c.add_argument("path"); c.add_argument("--course-code", required=True)
     c.add_argument("--course-name")
     c.set_defaults(func=cmd_class_export)
+
+    kg = sub.add_parser("knowledge-graph", help="知识图谱 .xlsx → Neo4j")
+    kg.add_argument("path", help="knowledge_graph.xlsx 路径")
+    kg.set_defaults(func=cmd_knowledge_graph)
 
     args = ap.parse_args()
     args.func(args)

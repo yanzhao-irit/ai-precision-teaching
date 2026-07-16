@@ -96,6 +96,43 @@ async def deactivate(login: str):
     print(f"⛔ Compte '{login}' désactivé.")
 
 
+async def sync_students(course_code: str | None = None):
+    """Crée un compte pour chaque étudiant importé qui n'en a pas encore.
+    login = numéro étudiant, mot de passe initial = numéro étudiant."""
+    from app.core.auth import hash_password
+
+    if course_code:
+        sql = """
+            SELECT s.student_id, s.student_no
+            FROM student s
+            JOIN enrollment e ON e.student_id = s.student_id
+            JOIN course c ON c.course_id = e.course_id AND c.course_code = :cc
+            WHERE NOT EXISTS (SELECT 1 FROM app_user u WHERE u.student_id = s.student_id)
+        """
+        params = {"cc": course_code}
+    else:
+        sql = """
+            SELECT s.student_id, s.student_no
+            FROM student s
+            WHERE NOT EXISTS (SELECT 1 FROM app_user u WHERE u.student_id = s.student_id)
+        """
+        params = {}
+
+    result = await _exec(sql, params)
+    rows = result.mappings().all()
+    created = 0
+    for r in rows:
+        sno = str(r["student_no"])
+        await _exec(
+            """INSERT INTO app_user (login, password_hash, role, student_id, must_change_password)
+               VALUES (:login, :pw, 'student', :sid, true)
+               ON CONFLICT (login) DO NOTHING""",
+            {"login": sno, "pw": hash_password(sno), "sid": r["student_id"]},
+        )
+        created += 1
+    print(f"✅ {created} compte(s) étudiant créé(s) — login = n° étudiant, mdp initial = n° étudiant.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Gestion des comptes AI 精准教学")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -117,6 +154,9 @@ def main():
     p = sub.add_parser("deactivate", help="Désactiver un compte")
     p.add_argument("--login", required=True)
 
+    p = sub.add_parser("sync-students", help="Créer les comptes des étudiants importés (via ETL CLI)")
+    p.add_argument("--course-code", default=None)
+
     args = parser.parse_args()
 
     if args.cmd == "add-teacher":
@@ -129,6 +169,8 @@ def main():
         asyncio.run(reset_password(args.login, args.password))
     elif args.cmd == "deactivate":
         asyncio.run(deactivate(args.login))
+    elif args.cmd == "sync-students":
+        asyncio.run(sync_students(args.course_code))
 
 
 if __name__ == "__main__":

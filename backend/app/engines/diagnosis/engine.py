@@ -158,9 +158,11 @@ class DiagnosisEngine:
                     3
                 ) if mastery else 0.0,
                 "by_state": {
+                    # BKT states are mastered / partial / unlearned;
+                    # map to the schema's mastered / learning / not_learned buckets.
                     "mastered": len([m for m in mastery.values() if m["state"] == "mastered"]),
-                    "learning": len([m for m in mastery.values() if m["state"] == "learning"]),
-                    "not_learned": len([m for m in mastery.values() if m["state"] == "not_learned"]),
+                    "learning": len([m for m in mastery.values() if m["state"] == "partial"]),
+                    "not_learned": len([m for m in mastery.values() if m["state"] == "unlearned"]),
                 },
             },
             "individual_diagnoses": individual_diagnoses,

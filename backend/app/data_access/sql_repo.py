@@ -56,8 +56,8 @@ class SqlRepository:
                     "is_correct": bool(r["is_correct"]) if r["is_correct"] is not None else False,
                     "score": float(r["score"]) if r["score"] is not None else None,
                     "timestamp": r["submitted_at"],
-                    "error_type": None,     # 导出数据无错因类型
-                    "time_seconds": None,   # 导出数据无作答用时
+                    "error_type": "unknown",  # 导出数据无错因类型（不可为 None，否则响应校验失败）
+                    "time_seconds": None,     # 导出数据无作答用时
                     "_w": w,
                 }
         return [primary[q] for q in order]

@@ -4,9 +4,10 @@ ETL 解析器 · Parsers (纯函数，不依赖数据库)
 把三类导出文件解析成结构化 dataclass，便于脱库单测。
 入库逻辑见 load.py。
 
-- parse_question_bank: 题库 .xls          -> ParsedAssessment(题目+选项+知识点)
-- parse_student_doc:   学生答题 .doc       -> ParsedSubmission(逐题作答)
-- parse_class_export:  班级一键导出 .xlsx  -> ParsedClassExport(学生/选课/成绩/行为)
+- parse_question_bank:    题库 .xls          -> ParsedAssessment(题目+选项+知识点)
+- parse_student_doc:      学生答题 .doc       -> ParsedSubmission(逐题作答)
+- parse_class_export:     班级一键导出 .xlsx  -> ParsedClassExport(学生/选课/成绩/行为)
+- parse_knowledge_graph:  知识图谱 .xlsx      -> ParsedKnowledgeGraph(节点+先修边)
 """
 from __future__ import annotations
 
@@ -358,4 +359,91 @@ def parse_class_export(path: str | Path, course_code: str) -> ParsedClassExport:
                     return None
             out.composite.append({"student_no": sno,
                                   "homework_score": num(r[7]), "final_score": num(r[8])})
+    return out
+
+
+# ── Knowledge Graph ───────────────────────────────────────────────────────────
+
+@dataclass
+class ParsedKPNode:
+    kp_id: str          # e.g. "ML-070"
+    label: str          # 知识点名称
+    domain_code: str    # e.g. "ML"
+    domain_name: str    # e.g. "机器学习基础"
+    cognitive_level: str | None  # 记忆/理解/应用/分析/评价/创造
+    description: str | None
+
+
+@dataclass
+class ParsedPrerequisite:
+    from_kp: str        # 前置知识点ID
+    to_kp: str          # 目标知识点ID
+    strength: str       # "强" | "弱"
+    cross_domain: bool  # 是否跨领域
+
+
+@dataclass
+class ParsedKnowledgeGraph:
+    nodes: list[ParsedKPNode] = field(default_factory=list)
+    edges: list[ParsedPrerequisite] = field(default_factory=list)
+
+
+def parse_knowledge_graph(path: str | "Path") -> ParsedKnowledgeGraph:
+    import pandas as pd
+
+    path = Path(path)
+    xls = pd.ExcelFile(path)
+    out = ParsedKnowledgeGraph()
+
+    # ── 知识点 sheet ──────────────────────────────────────────────────────────
+    kp_sheet = None
+    for candidate in ["知识点", "KnowledgePoints", "knowledge_points"]:
+        if candidate in xls.sheet_names:
+            kp_sheet = candidate
+            break
+    if kp_sheet is None:
+        raise ValueError(f"找不到知识点工作表，sheets: {xls.sheet_names}")
+
+    df_kp = pd.read_excel(xls, kp_sheet, header=None)
+    # Row 0 = header, data from row 1
+    for i in range(1, df_kp.shape[0]):
+        r = df_kp.iloc[i]
+        kp_id = _clean(r[0])
+        if not kp_id:
+            continue
+        domain_code = _clean(r[2]) or kp_id.split("-")[0]
+        domain_name = _clean(r[3]) or ""
+        out.nodes.append(ParsedKPNode(
+            kp_id=kp_id,
+            label=_clean(r[1]) or kp_id,
+            domain_code=domain_code,
+            domain_name=domain_name,
+            cognitive_level=_clean(r[4]) if df_kp.shape[1] > 4 else None,
+            description=_clean(r[6]) if df_kp.shape[1] > 6 else None,
+        ))
+
+    # ── 先修关系 sheet ─────────────────────────────────────────────────────────
+    prereq_sheet = None
+    for candidate in ["先修关系", "Prerequisites", "prerequisites"]:
+        if candidate in xls.sheet_names:
+            prereq_sheet = candidate
+            break
+
+    if prereq_sheet:
+        df_pre = pd.read_excel(xls, prereq_sheet, header=None)
+        for i in range(1, df_pre.shape[0]):
+            r = df_pre.iloc[i]
+            from_kp = _clean(r[0])
+            to_kp = _clean(r[2])
+            if not from_kp or not to_kp:
+                continue
+            strength = _clean(r[4]) if df_pre.shape[1] > 4 else "强"
+            cross_raw = _clean(r[5]) if df_pre.shape[1] > 5 else "否"
+            out.edges.append(ParsedPrerequisite(
+                from_kp=from_kp,
+                to_kp=to_kp,
+                strength=strength or "强",
+                cross_domain=(cross_raw == "是"),
+            ))
+
     return out

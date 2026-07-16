@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLang } from '../../i18n'
 import { Loading, ErrorBox } from '../../components/ui'
+import StudentPractice from './StudentPractice'
 import type { Lang } from '../../i18n'
 
 const BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
@@ -12,7 +13,11 @@ async function apiFetch(path: string) {
   return res.json()
 }
 
-interface Course { course_code: string; course_name: string; term_code: string; class_name: string }
+interface Course {
+  course_code: string; course_name: string; term_code: string; class_name: string
+  total_responses: number; accuracy: number | null
+  homework_score: number | null; final_score: number | null
+}
 interface Dashboard {
   personal: {
     total_responses: number; correct: number; accuracy: number | null
@@ -65,15 +70,13 @@ export default function StudentDashboard() {
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedCode, setSelectedCode] = useState<string>('')
   const [dash, setDash] = useState<Dashboard | null>(null)
+  const [view, setView] = useState<'overview' | 'practice'>('overview')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     apiFetch('/api/student/me/courses')
-      .then((data: Course[]) => {
-        setCourses(data)
-        if (data.length > 0) setSelectedCode(data[0].course_code)
-      })
+      .then((data: Course[]) => setCourses(data))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
   }, [])
@@ -95,19 +98,6 @@ export default function StudentDashboard() {
       <header className="bg-white border-b border-gray-100 px-6 py-3 flex items-center justify-between">
         <span className="font-semibold text-gray-800">AI 精准教学 · 学生空间</span>
         <div className="flex items-center gap-3">
-          {courses.length > 1 && (
-            <select
-              value={selectedCode}
-              onChange={e => setSelectedCode(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg px-2 py-1 focus:outline-none"
-            >
-              {courses.map(c => (
-                <option key={c.course_code} value={c.course_code}>
-                  {c.course_name} ({c.term_code})
-                </option>
-              ))}
-            </select>
-          )}
           <div className="flex items-center gap-1 text-sm">
             {(['zh', 'en'] as Lang[]).map(l => (
               <button key={l} onClick={() => setLang(l)}
@@ -132,7 +122,65 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {dash && (
+        {/* Accueil : mes cours */}
+        {!selectedCode && courses.length > 0 && (
+          <div>
+            <h2 className="text-lg font-semibold text-gray-800 mb-4">{t.myCourses ?? '我的课程'}</h2>
+            <div className="grid sm:grid-cols-2 gap-4">
+              {courses.map(c => (
+                <button key={c.course_code}
+                  onClick={() => { setSelectedCode(c.course_code); setView('overview') }}
+                  className="text-left bg-white rounded-xl border border-gray-100 shadow-sm p-5 hover:border-blue-300 hover:shadow transition">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-800 truncate">{c.course_name}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {c.course_code} · {c.term_code}{c.class_name ? ` · ${c.class_name}` : ''}
+                      </p>
+                    </div>
+                    {c.accuracy != null && (
+                      <span className="text-xl font-bold flex-shrink-0"
+                        style={{ color: c.accuracy < 0.6 ? '#ef4444' : c.accuracy < 0.8 ? '#f59e0b' : '#22c55e' }}>
+                        {pct(c.accuracy)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-4 mt-4 text-xs text-gray-500">
+                    <span>{t.homeworkScore ?? '作业分'} {score(c.homework_score)}</span>
+                    <span>{t.finalScore ?? '期末分'} {score(c.final_score)}</span>
+                    <span className="ml-auto text-blue-500">{t.enter ?? '进入'} →</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* En-tête du cours sélectionné */}
+        {selectedCode && (
+          <div className="flex items-center gap-3">
+            <button onClick={() => { setSelectedCode(''); setDash(null) }}
+              className="text-sm text-blue-600 hover:underline">← {t.myCourses ?? '我的课程'}</button>
+            <span className="font-medium text-gray-800">
+              {courses.find(c => c.course_code === selectedCode)?.course_name}
+            </span>
+          </div>
+        )}
+
+        {selectedCode && (
+          <div className="flex gap-1 bg-gray-100 rounded-lg p-0.5 w-max">
+            {(['overview', 'practice'] as const).map(v => (
+              <button key={v} onClick={() => setView(v)}
+                className={`px-4 py-1.5 text-sm rounded-md transition ${view === v ? 'bg-white shadow-sm text-gray-800 font-medium' : 'text-gray-500'}`}>
+                {v === 'overview' ? (t.overviewTab ?? '概览') : (t.practiceTab ?? '练习')}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {selectedCode && view === 'practice' && <StudentPractice courseCode={selectedCode} />}
+
+        {selectedCode && view === 'overview' && dash && (
           <>
             {/* Stats grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

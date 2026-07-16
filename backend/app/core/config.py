@@ -43,6 +43,18 @@ class Settings:
         "DATA_SOURCE", "in_memory"
     ))
 
+    # ── DeepSeek (LLM, interface compatible OpenAI) ───
+    # Coller la clé dans backend/.env : DEEPSEEK_API_KEY=sk-xxxx
+    DEEPSEEK_API_KEY: str = field(default_factory=lambda: os.getenv(
+        "DEEPSEEK_API_KEY", ""
+    ))
+    DEEPSEEK_BASE_URL: str = field(default_factory=lambda: os.getenv(
+        "DEEPSEEK_BASE_URL", "https://api.deepseek.com"
+    ))
+    DEEPSEEK_MODEL: str = field(default_factory=lambda: os.getenv(
+        "DEEPSEEK_MODEL", "deepseek-chat"
+    ))
+
     # ── App Metadata ──────────────────────────────────
     APP_TITLE: str = "AI-Empowered Precision Teaching"
     APP_VERSION: str = "0.1.0"

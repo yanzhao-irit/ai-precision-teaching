@@ -166,6 +166,22 @@ CREATE TABLE question_response (
     UNIQUE (submission_id, question_id)
 );
 
+-- ---------- 自主练习 · Self-practice (n'alimente PAS le BKT/les stats de test) ----------
+-- Les tentatives d'entraînement AI sont isolées ici : invisibles pour le moteur de
+-- diagnostic, mais agrégées comme score d'« implication » côté enseignant.
+CREATE TABLE practice_attempt (
+    attempt_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    student_id     BIGINT NOT NULL REFERENCES student(student_id),
+    course_id      BIGINT NOT NULL REFERENCES course(course_id),
+    question_id    BIGINT NOT NULL REFERENCES question(question_id),
+    kp_id          BIGINT REFERENCES knowledge_point(kp_id),
+    student_answer TEXT,
+    is_correct     BOOLEAN,
+    answered_at    TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX idx_practice_student ON practice_attempt(student_id, course_id);
+CREATE INDEX idx_practice_course  ON practice_attempt(course_id);
+
 -- ---------- 学习行为（聚合信号）· Engagement ----------
 CREATE TABLE learning_resource (
     resource_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

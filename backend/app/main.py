@@ -16,6 +16,8 @@ from app.api import (
 )
 from app.api import auth as auth_api
 from app.api import student_portal
+from app.api import knowledge_graph
+from app.api import ai_exercises
 
 
 @asynccontextmanager
@@ -66,6 +68,8 @@ app.include_router(dashboard.router)
 app.include_router(upload.router)
 app.include_router(auth_api.router)
 app.include_router(student_portal.router)
+app.include_router(knowledge_graph.router)
+app.include_router(ai_exercises.router)
 
 
 @app.get("/", tags=["Root"])
